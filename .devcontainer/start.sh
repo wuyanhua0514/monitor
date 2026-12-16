@@ -5,7 +5,8 @@ umask 077
 unset PYTHONPATH SUPERSET_APP_ROOT BOTLAB_MONITOR_ENABLED
 export PATH="$PWD/.venv/bin:$PATH" FLASK_APP=superset
 export SUPERSET_HOME="$PWD/native" SUPERSET_CONFIG_PATH="$PWD/native_config.py"
-port=${MONITOR_PORT:-18088}
+export MONITOR_PORT="${MONITOR_PORT:-18088}"
+port="$MONITOR_PORT"
 mkdir -p native
 if [[ -s native/metadata.db && ! -f native/.cloud-init ]]; then
   echo 'Existing local demo detected. Use a fresh Codespace for cloud credentials.' >&2
@@ -18,6 +19,28 @@ if [[ ! -f native/.cloud-init ]]; then
 fi
 [[ -s native/secret && -s native/password ]]
 export SUPERSET_SECRET_KEY="$(cat native/secret)"
+if [[ "${1:-}" == "--restart" && -s native/monitor.pid ]]; then
+  pid=$(cat native/monitor.pid)
+  if [[ ! "$pid" =~ ^[1-9][0-9]+$ ]]; then
+    echo 'Invalid Monitor PID.' >&2
+    exit 1
+  fi
+  if kill -0 "$pid" 2>/dev/null; then
+    if [[ "$(readlink "/proc/$pid/cwd")" != "$PWD" ]] || ! grep -aq gunicorn "/proc/$pid/cmdline"; then
+      echo 'PID does not belong to this Monitor service. Restart cancelled.' >&2
+      exit 1
+    fi
+    kill -TERM "$pid"
+    for _ in {1..35}; do
+      [[ ! -e native/monitor.pid ]] && break
+      sleep 1
+    done
+    if [[ -e native/monitor.pid ]]; then
+      echo 'Timed out waiting for Monitor to stop.' >&2
+      exit 1
+    fi
+  fi
+fi
 if curl -fsS --max-time 3 "http://127.0.0.1:$port/health" 2>/dev/null | grep -qx OK; then
   echo 'Monitor is already running.'
   exit 0
@@ -43,11 +66,13 @@ PY
 fi
 python monitor_seed.py
 python -m gunicorn --daemon --bind "127.0.0.1:$port" --workers 1 --threads 6 \
+  --capture-output --access-logfile "$PWD/native/server.log" \
+  --access-logformat '%(t)s %(m)s %(U)s %(s)s' \
   --timeout 120 --pid native/monitor.pid --error-logfile "$PWD/native/server.log" \
   'superset.app:create_app()'
 for _ in {1..90}; do
   if curl -fsS --max-time 3 "http://127.0.0.1:$port/health" 2>/dev/null | grep -qx OK; then
-    echo "Monitor ready on port $port. Login: admin. Read the password with cat native/password"
+    echo "Monitor ready on port $port. Login: admin. Initial password only: cat native/password"
     exit 0
   fi
   sleep 1

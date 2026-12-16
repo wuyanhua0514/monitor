@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 if [[ "${CODESPACES:-}" == true ]]; then
-  exec bash .devcontainer/start.sh
+  exec bash .devcontainer/start.sh "$@"
 fi
 umask 077
 unset PYTHONPATH SUPERSET_APP_ROOT BOTLAB_MONITOR_ENABLED

@@ -4,11 +4,23 @@
 
 1. 打开 [codex/codespaces 分支](https://github.com/wuyanhua0514/monitor/tree/codex/codespaces)，点击 Code → Codespaces，确认创建来源为该分支后新建环境。
 2. 首次创建自动安装 Python 3.11 依赖，初始化独立的 Superset 元数据库，生成最近 30 天的模拟数据和 21 张图表。每次启动均自动运行 Superset。等待终端提示 Monitor ready。
-3. 在 Codespace 终端执行 `cat native/password` 查看本环境的随机密码。打开 Ports 面板中 18088 的 HTTPS 地址，使用 admin 登录，再从 Dashboards 打开 Monitor。云端不读取 demo 中的密码或数据库。
+3. 在 Codespace 终端执行 `cat native/password` 查看本环境的初始随机密码。修改密码后请使用最新密码，文件不会同步更新。打开 Ports 面板中 18088 的 HTTPS 地址，使用 admin 登录，再从 Dashboards 打开 Monitor。云端不读取 demo 中的密码或数据库。
 4. 端口默认私有。给同事体验时请先创建独立的 Superset 用户，按需要授予数据集与看板权限，避免共享管理员密码。组织允许时优先选择组织内可见。改为 Public 会允许任何知道链接的人访问登录页。
 5. 结束后在 [Codespaces 管理页](https://github.com/codespaces) 停止环境。下次打开同一个 Codespace 可继续使用。删除环境会丢失其中的本地修改，重要图表请先导出。
 
 如自动启动失败，检查创建日志及 `native/server.log`。依赖安装完成后可在终端执行 `bash native.sh` 重试。检查服务可运行 `curl -fsS http://127.0.0.1:18088/health`。浏览器登录请使用 Ports 面板的 HTTPS 链接。
+
+### 在已有 Codespace 中更新
+
+在 `codex/codespaces` 分支的终端中执行以下命令。重启只针对当前工作区的 Gunicorn，保留已有账号、密码、数据和图表。
+
+```bash
+cd /workspaces/monitor &&
+git pull --ff-only origin codex/codespaces &&
+bash native.sh --restart
+```
+
+看到 `Monitor ready` 后，关闭旧登录页，从 Ports 重新打开 18088 的 HTTPS 地址，访问 `/login/`。如果仍出现循环跳转，检查 `grep -Ei 'csrf|referrer|POST /login/|GET /superset/welcome/' native/server.log | tail -20`。请勿分享密码、Cookie 或令牌。
 
 ## 本机启动
 

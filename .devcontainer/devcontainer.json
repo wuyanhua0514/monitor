@@ -1,0 +1,10 @@
+{
+  "name": "Monitor · Superset",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.11-bookworm",
+  "forwardPorts": [18088],
+  "portsAttributes": {
+    "18088": { "label": "Monitor · Superset", "onAutoForward": "notify" }
+  },
+  "postCreateCommand": "python3 -m venv .venv && .venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt",
+  "postStartCommand": "bash .devcontainer/start.sh"
+}
